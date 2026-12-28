@@ -238,6 +238,20 @@ describe('fieldConverter', () => {
       expect(ocEnum.getFieldNames()).toEqual(['ocpp1_6', 'ocpp2_0']);
     });
 
+    it('keeps colliding values representable without reassigning existing enum names', () => {
+      const values = ['in-progress', 'in_progress', 'in_progress_2', 'A+', 'A-', 'A+', 'A*'];
+      const field = new mongoose.Schema({ status: { type: String, enum: values } }).path('status');
+      const status = enumToGraphQL(field, 'Collision', schemaComposer).getType();
+
+      expect(status.parseValue('in_progress')).toBe('in_progress');
+      expect(status.parseValue('in_progress_2')).toBe('in_progress_2');
+      expect(status.parseValue('A_')).toBe('A*');
+      expect(status.getValues()).toHaveLength(new Set(values).size);
+      for (const value of values) {
+        expect(status.parseValue(status.serialize(value))).toBe(value);
+      }
+    });
+
     it('should work with EMPTY_STRING & NULL', () => {
       const model = mongoose.model(
         'EnumTestEmpty',

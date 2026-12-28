@@ -389,7 +389,8 @@ export function enumToGraphQL(
     const desc = _getFieldDescription(field);
     if (desc) etc.setDescription(desc);
 
-    const fields = valueList?.reduce(
+    const displaced = new Map<string | number | null, string>();
+    const fields = valueList.reduce(
       (result, value) => {
         let key;
         if (value === null) {
@@ -402,11 +403,23 @@ export function enumToGraphQL(
             ?.replace(/[^_a-zA-Z0-9]/g, '_')
             ?.replace(/(^[0-9])(.*)/g, 'a_$1$2');
         }
+        if (Object.prototype.hasOwnProperty.call(result, key)) {
+          displaced.set(result[key].value, key);
+        }
         result[key] = { value };
         return result;
       },
       {} as Record<string, { value: any }>
     );
+
+    // Preserve the existing last-value mapping and reserve all original names
+    // before assigning suffixes to the values that would have been lost.
+    for (const [value, key] of displaced) {
+      if (fields[key].value === value) continue;
+      let suffix = 2;
+      while (fields[`${key}_${suffix}`]) suffix += 1;
+      fields[`${key}_${suffix}`] = { value };
+    }
     etc.setFields(fields);
   });
 }
